@@ -4,16 +4,22 @@ import { AbstractEntity } from '@api/shared/abstracts';
 
 @Entity()
 export class User extends AbstractEntity {
-  @Column({ unique: true })
+  @Column({ type: 'varchar', length: 320, unique: true })
   email: string;
 
-  @Column()
+  @Column({ type: 'varchar', length: 150 })
   name: string;
 
-  @Column({ nullable: true, select: false })
+  @Column({ default: false })
+  emailVerified: boolean;
+
+  @Column({ type: 'varchar', length: 320, nullable: true })
+  pendingEmail: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true, select: false })
   password: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', length: 255, nullable: true })
   avatar: string;
 
   @ManyToMany(() => Role)

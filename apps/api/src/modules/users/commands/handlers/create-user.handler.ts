@@ -1,7 +1,7 @@
 import { BadRequestException, Logger } from '@nestjs/common';
-import { randomInt } from 'crypto';
 import { CommandHandler, EventBus, ICommandHandler, QueryBus } from '@nestjs/cqrs';
 import { InjectRepository } from '@nestjs/typeorm';
+import { PasswordHasher } from '@nestjs/authentication';
 import { Repository } from 'typeorm';
 import { mapRoleIds } from '../../helpers';
 import { User } from '../../entities';
@@ -19,28 +19,27 @@ export class CreateUserHandler implements ICommandHandler<CreateUser, IUserRespo
     @InjectRepository(User)
     private readonly repository: Repository<User>,
     private readonly eventBus: EventBus,
-    private readonly queryBus: QueryBus
+    private readonly queryBus: QueryBus,
+    private readonly passwordHasher: PasswordHasher
   ) {}
 
   async execute(command: CreateUser): Promise<IUserResponse> {
-    const { email, name, password: suppliedPassword, avatar, roles } = command.createUserDto;
-    const hasPassword = Boolean(suppliedPassword);
-    const generatedPassword = hasPassword ? undefined : randomInt(0, 1_000_000).toString().padStart(6, '0');
-    const password = hasPassword ? suppliedPassword : generatedPassword;
+    const { email, name, password, avatar, roles } = command.createUserDto;
 
     try {
       const userRoles = roles ? mapRoleIds(roles) : [await this.queryBus.execute(new FindRoleByName('user'))];
       const user = this.repository.create({
         email,
         name,
-        password,
+        password: password ? await this.passwordHasher.hash(password) : null,
+        emailVerified: false,
         avatar,
         roles: userRoles
       });
 
       const createdUser = await this.repository.save(user);
 
-      this.eventBus.publish(new WelcomeUserEvent(createdUser, generatedPassword));
+      this.eventBus.publish(new WelcomeUserEvent(createdUser, !password));
 
       return await this.queryBus.execute(new FindUserById(createdUser.id));
     } catch (error) {

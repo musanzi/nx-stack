@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { EventBus, QueryBus } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
+import { PasswordHasher } from '@nestjs/authentication';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { userFixture } from '@api/shared/testing/fixtures';
@@ -10,17 +11,13 @@ import { WelcomeUserEvent } from '../../events';
 import { CreateUser } from '../impl';
 import { CreateUserHandler } from './create-user.handler';
 
-vi.mock('crypto', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('crypto')>()),
-  randomInt: vi.fn(() => 7)
-}));
-
 describe('CreateUserHandler', () => {
   const user = userFixture();
   const create = vi.fn();
   const save = vi.fn();
   const execute = vi.fn();
   const publish = vi.fn();
+  const hash = vi.fn();
   let handler: CreateUserHandler;
 
   beforeEach(async () => {
@@ -28,32 +25,34 @@ describe('CreateUserHandler', () => {
     save.mockReset().mockResolvedValue(user);
     execute.mockReset().mockResolvedValue(user);
     publish.mockReset();
+    hash.mockReset().mockImplementation(async (password: string) => `scrypt:${password}`);
     const module = await Test.createTestingModule({
       providers: [
         CreateUserHandler,
         { provide: getRepositoryToken(User), useValue: { create, save } },
         { provide: QueryBus, useValue: { execute } },
-        { provide: EventBus, useValue: { publish } }
+        { provide: EventBus, useValue: { publish } },
+        { provide: PasswordHasher, useValue: { hash } }
       ]
     }).compile();
     handler = module.get(CreateUserHandler);
   });
 
-  it('assigns supplied role IDs and does not email a supplied password', async () => {
+  it('stores only the hash of a supplied password and assigns supplied role IDs', async () => {
     await expect(
       handler.execute(
         new CreateUser({ name: user.name, email: user.email, password: 'chosen-password', roles: ['role-2'] })
       )
     ).resolves.toEqual(user);
     expect(save).toHaveBeenCalledWith(
-      expect.objectContaining({ password: 'chosen-password', roles: [{ id: 'role-2' }] })
+      expect.objectContaining({ password: 'scrypt:chosen-password', emailVerified: false, roles: [{ id: 'role-2' }] })
     );
-    expect(publish).toHaveBeenCalledWith(new WelcomeUserEvent(user, undefined));
+    expect(publish).toHaveBeenCalledWith(new WelcomeUserEvent(user, false));
     expect(execute).not.toHaveBeenCalledWith(new FindRoleByName('user'));
   });
 
   it.each([undefined, ''])(
-    'uses the generated password for both storage and the welcome event when supplied password is %j',
+    'creates an account without a password and asks for a setup link when supplied password is %j',
     async (password) => {
       const role = { id: 'role-1', name: 'user' };
       execute.mockResolvedValueOnce(role).mockResolvedValueOnce(user);
@@ -63,8 +62,9 @@ describe('CreateUserHandler', () => {
       expect(execute).toHaveBeenCalledWith(new FindRoleByName('user'));
       const saved = save.mock.calls[0][0];
       expect(saved.roles).toEqual([role]);
-      expect(saved.password).toBe('000007');
-      expect(publish).toHaveBeenCalledWith(new WelcomeUserEvent(user, saved.password));
+      expect(saved.password).toBeNull();
+      expect(hash).not.toHaveBeenCalled();
+      expect(publish).toHaveBeenCalledWith(new WelcomeUserEvent(user, true));
     }
   );
 

@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { email, form, FormField, required, submit, validate } from '@angular/forms/signals';
+import { email, form, FormField, minLength, required, submit, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -29,6 +29,7 @@ export class AuthSignUp {
     required(form.email, { message: 'You must enter an email address' });
     email(form.email, { message: 'You must enter a valid email address' });
     required(form.password, { message: 'You must enter a password' });
+    minLength(form.password, 8, { message: 'The password must contain at least 8 characters' });
     required(form.confirmPassword, { message: 'You must confirm your password' });
     validate(form.confirmPassword, ({ value, valueOf }) => {
       if (value() !== valueOf(form.password)) {

@@ -1,4 +1,4 @@
-import { hash } from 'bcryptjs';
+import { PasswordHasher } from '@nestjs/authentication';
 import dataSource from '../orm.config';
 import { Roles } from '../../auth/enums';
 import { Role } from '../../roles/entities';
@@ -20,6 +20,7 @@ const seedUsers = [
 ];
 
 async function seed(): Promise<void> {
+  const passwordHasher = new PasswordHasher();
   await dataSource.initialize();
 
   try {
@@ -54,12 +55,14 @@ async function seed(): Promise<void> {
         user = userRepository.create({
           email: seedUser.email,
           name: seedUser.name,
-          password: await hash(seedUser.password, 10),
+          emailVerified: true,
+          password: await passwordHasher.hash(seedUser.password),
           roles: [role]
         });
       } else {
         user.name = seedUser.name;
-        user.password = await hash(seedUser.password, 10);
+        user.emailVerified = true;
+        user.password = await passwordHasher.hash(seedUser.password);
         user.roles = [role];
       }
 

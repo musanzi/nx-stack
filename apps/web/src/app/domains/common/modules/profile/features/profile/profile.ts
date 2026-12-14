@@ -28,6 +28,7 @@ export default class Profile {
   readonly isSaving = computed(
     () => this.store.isUpdatingProfile() || this.store.isUpdatingProfileImage() || this.store.isUpdatingPassword()
   );
+  protected readonly pendingEmail = computed(() => this.auth.user()?.pendingEmail ?? null);
   protected readonly selectedTabIndex = signal(0);
   protected readonly editingPassword = computed(() => this.selectedTabIndex() === 1);
   protected readonly profileImageUrl = computed(() => {
@@ -51,7 +52,11 @@ export default class Profile {
     required(fields.email, { message: 'L’adresse e-mail est requise.' });
     email(fields.email, { message: 'L’adresse e-mail est invalide.' });
   });
-  protected readonly passwordModel = signal<IUpdatePasswordFormModel>({ password: '', confirmPassword: '' });
+  protected readonly passwordModel = signal<IUpdatePasswordFormModel>({
+    currentPassword: '',
+    password: '',
+    confirmPassword: ''
+  });
   protected readonly passwordForm = form(this.passwordModel, (fields) => {
     disabled(fields, () => this.isSaving());
     required(fields.password, { message: 'Le mot de passe est requis.' });
@@ -63,6 +68,8 @@ export default class Profile {
         : { kind: 'password-match', message: 'Les mots de passe ne correspondent pas.' }
     );
   });
+  protected readonly linkGoogleUrl = `${environment.apiUrl}/auth/signin/google?link=true`;
+  protected hideCurrentPassword = true;
   protected hidePassword = true;
   protected hidePasswordConfirmation = true;
 
@@ -73,7 +80,8 @@ export default class Profile {
     effect(() => {
       if (!this.ref && this.store.passwordUpdated() && !this.isSaving()) {
         untracked(() => {
-          this.passwordForm().reset({ password: '', confirmPassword: '' });
+          this.passwordForm().reset({ currentPassword: '', password: '', confirmPassword: '' });
+          this.hideCurrentPassword = true;
           this.hidePassword = true;
           this.hidePasswordConfirmation = true;
         });
@@ -105,7 +113,8 @@ export default class Profile {
     this.selectedTabIndex.set(index);
     if (index === 1) {
       this.store.clearPasswordMessage();
-      this.passwordForm().reset({ password: '', confirmPassword: '' });
+      this.passwordForm().reset({ currentPassword: '', password: '', confirmPassword: '' });
+      this.hideCurrentPassword = true;
       this.hidePassword = true;
       this.hidePasswordConfirmation = true;
     }
@@ -115,7 +124,8 @@ export default class Profile {
     event.preventDefault();
     if (this.isSaving()) return;
     void submit(this.passwordForm, async (state) => {
-      this.store.updatePassword({ password: state().value().password });
+      const { currentPassword, password } = state().value();
+      this.store.updatePassword({ currentPassword: currentPassword || undefined, password });
     });
   }
 }

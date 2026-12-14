@@ -1,10 +1,9 @@
 import { Route } from '@angular/router';
-import { adminGuard, authGuard, unauthGuard } from './core/guards';
+import { adminGuard, authGuard } from './core/guards';
 
 export const routes: Route[] = [
   {
     path: 'auth',
-    canActivate: [unauthGuard],
     loadChildren: () => import('./domains/auth/routes')
   },
   {

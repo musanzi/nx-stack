@@ -18,9 +18,9 @@ import { ApiPaginatedResponse } from '@api/shared/decorators';
 import { createCsvUploadOptions } from '@api/shared/helpers';
 import { CreateUserDto, ExportUsersDto, FilterUsersDto, UpdateUserDto } from '../dto';
 import { IUserResponse, UserResponse } from '../interfaces';
-import { User } from '../entities';
-import { CurrentUser, HasRoles } from '@api/modules/auth/decorators';
-import { Roles } from '@api/modules/auth/enums';
+import { CurrentUser } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
+import { AdminPolicy } from '@api/modules/auth/policies';
 import { createDiskUploadOptions } from '@api/shared/helpers';
 import { Response } from 'express';
 import { CreateUser, DeleteUser, ImportUsersCsv, UpdateUser, UploadUserAvatar } from '../commands';
@@ -30,7 +30,7 @@ import { ExportUsersCsv, FindUserByEmail, FindUsers } from '../queries';
 @Controller('users')
 export class UsersController extends AbstractController {
   @Post()
-  @HasRoles([Roles.ADMIN])
+  @Can(AdminPolicy, 'administer')
   @ApiOperation({ summary: 'Create a user (admin only)' })
   @ApiCreatedResponse({ type: UserResponse, description: 'User created' })
   create(@Body() dto: CreateUserDto): Promise<IUserResponse> {
@@ -38,7 +38,7 @@ export class UsersController extends AbstractController {
   }
 
   @Get()
-  @HasRoles([Roles.ADMIN])
+  @Can(AdminPolicy, 'administer')
   @ApiOperation({ summary: 'List users with pagination (admin only)' })
   @ApiPaginatedResponse(
     UserResponse,
@@ -49,7 +49,7 @@ export class UsersController extends AbstractController {
   }
 
   @Post('import/csv')
-  @HasRoles([Roles.ADMIN])
+  @Can(AdminPolicy, 'administer')
   @UseInterceptors(FileInterceptor('file', createCsvUploadOptions()))
   @ApiOperation({ summary: 'Import users from a CSV file (admin only)' })
   @ApiConsumes('multipart/form-data')
@@ -65,7 +65,7 @@ export class UsersController extends AbstractController {
   }
 
   @Get('export/csv')
-  @HasRoles([Roles.ADMIN])
+  @Can(AdminPolicy, 'administer')
   @ApiOperation({ summary: 'Export users as a CSV file (admin only)' })
   @ApiOkResponse({
     description: 'CSV file',
@@ -76,6 +76,7 @@ export class UsersController extends AbstractController {
   }
 
   @Post('profile/avatar')
+  @Can.Anyone()
   @UseInterceptors(FileInterceptor('avatar', createDiskUploadOptions('profiles')))
   @ApiOperation({ summary: 'Upload the current user avatar' })
   @ApiConsumes('multipart/form-data')
@@ -86,12 +87,12 @@ export class UsersController extends AbstractController {
     }
   })
   @ApiOkResponse({ type: UserResponse, description: 'Avatar uploaded' })
-  uploadImage(@CurrentUser() user: User, @UploadedFile() file: Express.Multer.File): Promise<IUserResponse> {
+  uploadImage(@CurrentUser() user: IUserResponse, @UploadedFile() file: Express.Multer.File): Promise<IUserResponse> {
     return this.commandHandler.execute(new UploadUserAvatar(user.id, file));
   }
 
   @Get(':email')
-  @HasRoles([Roles.ADMIN])
+  @Can(AdminPolicy, 'administer')
   @ApiOperation({ summary: 'Find a user by email (admin only)' })
   @ApiOkResponse({ type: UserResponse, description: 'User found' })
   findOneByEmail(@Param('email') email: string): Promise<IUserResponse> {
@@ -99,7 +100,7 @@ export class UsersController extends AbstractController {
   }
 
   @Patch(':id')
-  @HasRoles([Roles.ADMIN])
+  @Can(AdminPolicy, 'administer')
   @ApiOperation({ summary: 'Update a user (admin only)' })
   @ApiOkResponse({ type: UserResponse, description: 'User updated' })
   update(@Param('id') id: string, @Body() dto: UpdateUserDto): Promise<IUserResponse> {
@@ -107,7 +108,7 @@ export class UsersController extends AbstractController {
   }
 
   @Delete(':id')
-  @HasRoles([Roles.ADMIN])
+  @Can(AdminPolicy, 'administer')
   @ApiOperation({ summary: 'Delete a user (admin only)' })
   @ApiOkResponse({ description: 'User deleted' })
   remove(@Param('id') id: string): Promise<void> {

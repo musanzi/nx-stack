@@ -1,0 +1,35 @@
+<div class="mx-auto flex w-full max-w-80 flex-col sm:min-w-80">
+  <a
+    href="/"
+    class="mb-4 inline-flex items-center cursor-pointer text-primary-700 self-start text-sm font-medium underline-offset-4 hover:underline">
+    <mat-icon class="mr-1 size-4" svgIcon="arrow-left"></mat-icon>
+    Back home
+  </a>
+
+  <div class="text-4xl leading-tight font-extrabold tracking-tight">Verify email</div>
+  <div class="mt-0.5 font-medium text-neutral-500">Confirm that this email address belongs to you.</div>
+
+  @if (!hasToken()) {
+    <div class="mt-6 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+      The verification link is invalid or incomplete. Sign in to request a new link.
+    </div>
+  } @else if (store.verified()) {
+    <div role="status" class="mt-6 rounded border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+      Your email address is verified.
+    </div>
+  } @else {
+    @if (store.error(); as errorMessage) {
+      <message class="mt-6" [message]="errorMessage" (dismissed)="store.clearError()" />
+    }
+
+    <button type="button" matButton="filled" class="mt-8 w-full" [disabled]="store.isLoading()" (click)="verifyEmail()">
+      Verify my email address
+    </button>
+  }
+
+  <a
+    class="mt-6 inline-flex items-center self-start text-sm font-medium underline underline-offset-4 hover:underline"
+    routerLink="/auth/sign-in">
+    <span>Go to sign in</span>
+  </a>
+</div>

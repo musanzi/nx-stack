@@ -1,4 +1,4 @@
-import { StreamableFile } from '@nestjs/common';
+import { Redirect, StreamableFile } from '@nestjs/common';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { Test } from '@nestjs/testing';
 import { firstValueFrom, of, throwError } from 'rxjs';
@@ -13,8 +13,8 @@ describe('ApiResponseInterceptor', () => {
     interceptor = module.get(ApiResponseInterceptor);
   });
 
-  function intercept(data: unknown, statusCode = 200, headersSent = false) {
-    const context = new ExecutionContextHost([{}, { statusCode, headersSent }]);
+  function intercept(data: unknown, statusCode = 200, headersSent = false, handler: () => void = () => undefined) {
+    const context = new ExecutionContextHost([{}, { statusCode, headersSent }], undefined, handler);
     return firstValueFrom(interceptor.intercept(context, { handle: () => of(data) }));
   }
 
@@ -46,6 +46,15 @@ describe('ApiResponseInterceptor', () => {
   it('does not wrap a response after headers are sent', async () => {
     const data = { id: 'user-1' };
     await expect(intercept(data, 200, true)).resolves.toBe(data);
+  });
+
+  it('leaves the redirect target of a redirecting handler unwrapped', async () => {
+    class RedirectingController {
+      @Redirect()
+      redirect(): void {}
+    }
+    const target = { url: 'https://accounts.example.com/authorize' };
+    await expect(intercept(target, 200, false, RedirectingController.prototype.redirect)).resolves.toBe(target);
   });
 
   it('leaves errors for the exception filter', async () => {

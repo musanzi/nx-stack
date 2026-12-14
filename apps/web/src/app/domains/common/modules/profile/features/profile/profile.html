@@ -75,6 +75,26 @@
                 <mat-error>{{ error.message }}</mat-error>
               }
             </mat-form-field>
+            @if (pendingEmail(); as pending) {
+              <div role="status" class="flex flex-col gap-2 rounded border px-3 py-2 text-sm">
+                <p>
+                  Un lien de vérification a été envoyé à <strong>{{ pending }}</strong
+                  >. Votre adresse actuelle reste active jusqu’à la vérification.
+                </p>
+                @if (store.pendingEmailResent()) {
+                  <p class="text-primary">Un nouveau lien vient d’être envoyé.</p>
+                } @else {
+                  <button
+                    matButton
+                    type="button"
+                    class="self-start"
+                    [disabled]="isSaving()"
+                    (click)="store.resendPendingEmailVerification()">
+                    Renvoyer le lien
+                  </button>
+                }
+              </div>
+            }
             @if (!ref && store.profileUpdated()) {
               <p role="status" class="text-sm text-primary">Vos informations ont bien été enregistrées.</p>
             }
@@ -91,6 +111,25 @@
         </ng-template>
         <div class="px-1 pt-6 pb-1">
           <form [id]="passwordFormId" class="flex flex-col gap-4" (submit)="onUpdatePassword($event)">
+            <mat-form-field subscriptSizing="dynamic">
+              <mat-label>Mot de passe actuel</mat-label>
+              <input
+                matInput
+                [type]="hideCurrentPassword ? 'password' : 'text'"
+                [formField]="passwordForm.currentPassword"
+                autocomplete="current-password" />
+              <button
+                matIconButton
+                matSuffix
+                type="button"
+                [attr.aria-label]="
+                  hideCurrentPassword ? 'Afficher le mot de passe actuel' : 'Masquer le mot de passe actuel'
+                "
+                (click)="hideCurrentPassword = !hideCurrentPassword">
+                <mat-icon [svgIcon]="hideCurrentPassword ? 'eye' : 'eye-off'" />
+              </button>
+              <mat-hint>Laissez vide si votre compte n’a pas encore de mot de passe.</mat-hint>
+            </mat-form-field>
             <mat-form-field subscriptSizing="dynamic">
               <mat-label>Nouveau mot de passe</mat-label>
               <input
@@ -136,6 +175,12 @@
               <message [message]="store.passwordError()" (dismissed)="store.clearPasswordMessage()" />
             }
           </form>
+          <div class="mt-6 flex flex-col gap-2 border-t pt-4">
+            <p class="text-sm text-neutral-600">
+              Connectez-vous ensuite avec Google en liant votre compte Google à ce profil.
+            </p>
+            <a matButton="outlined" class="self-start" [href]="linkGoogleUrl">Lier mon compte Google</a>
+          </div>
         </div>
       </mat-tab>
     </mat-tab-group>

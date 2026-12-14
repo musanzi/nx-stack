@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { AuthModule } from './modules/auth';
+import { AuthModule, createAuthenticationOptions } from './modules/auth';
 import { DatabaseModule } from './modules/database';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { getUploadsPath } from './shared/config';
-import { JwtModule } from '@nestjs/jwt';
+import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { AuthGuard, RolesGuard } from './modules/auth/guards';
 import { LoggerModule } from 'nestjs-pino';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { MailerModule } from '@nestjs-modules/mailer';
@@ -29,6 +29,11 @@ import { ApiResponseInterceptor } from './shared/interceptors';
       envFilePath: '../../.env',
       isGlobal: true
     }),
+    AuthenticationModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: createAuthenticationOptions
+    }),
+    AuthorizationModule.forRoot(),
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: 60000, limit: 50 }]
     }),
@@ -60,24 +65,15 @@ import { ApiResponseInterceptor } from './shared/interceptors';
       rootPath: getUploadsPath(),
       serveRoot: '/uploads'
     }),
-    JwtModule.registerAsync({
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        global: true,
-        secret: configService.getOrThrow('JWT_SECRET'),
-        signOptions: { expiresIn: '1d' }
-      })
-    }),
     MailerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         transport: {
           host: config.get('MAIL_HOST'),
           port: +config.get('MAIL_PORT'),
-          auth: {
-            user: config.get('MAIL_USERNAME'),
-            pass: config.get('MAIL_PASSWORD')
-          }
+          auth: config.get('MAIL_USERNAME')
+            ? { user: config.get('MAIL_USERNAME'), pass: config.get('MAIL_PASSWORD') }
+            : undefined
         },
         defaults: {
           from:
@@ -95,8 +91,6 @@ import { ApiResponseInterceptor } from './shared/interceptors';
   providers: [
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: ApiResponseInterceptor },
-    { provide: APP_GUARD, useClass: AuthGuard },
-    { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: ThrottlerGuard }
   ]
 })

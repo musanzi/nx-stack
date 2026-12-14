@@ -4,3 +4,5 @@ export * from './sign-in.dto';
 export * from './sign-up.dto';
 export * from './update-password.dto';
 export * from './update-profile.dto';
+export * from './resend-email-verification.dto';
+export * from './verify-email.dto';

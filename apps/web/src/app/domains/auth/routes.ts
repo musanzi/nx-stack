@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 
+import { unauthGuard } from '@/app/core/guards';
+
 import { AuthLayout } from './layout/layout';
 
 const routes: Routes = [
@@ -9,6 +11,7 @@ const routes: Routes = [
     children: [
       {
         path: 'sign-in',
+        canActivate: [unauthGuard],
         title: 'Sign In',
         data: {
           authContent: {
@@ -21,6 +24,7 @@ const routes: Routes = [
       },
       {
         path: 'sign-up',
+        canActivate: [unauthGuard],
         title: 'Sign Up',
         data: {
           authContent: {
@@ -34,6 +38,7 @@ const routes: Routes = [
       },
       {
         path: 'forgot-password',
+        canActivate: [unauthGuard],
         title: 'Forgot Password',
         data: {
           authContent: {
@@ -48,6 +53,7 @@ const routes: Routes = [
       },
       {
         path: 'forgot-password-sent',
+        canActivate: [unauthGuard],
         title: 'Forgot Password Link Sent',
         data: {
           authContent: {
@@ -63,6 +69,7 @@ const routes: Routes = [
       },
       {
         path: 'reset-password',
+        canActivate: [unauthGuard],
         title: 'Reset Password',
         data: {
           authContent: {
@@ -73,6 +80,19 @@ const routes: Routes = [
         },
         loadComponent: () =>
           import('./modules/reset-password/features/reset-password/reset-password').then((c) => c.AuthResetPassword)
+      },
+      {
+        path: 'verify-email',
+        title: 'Verify Email',
+        data: {
+          authContent: {
+            asideTitle: 'Confirm your address',
+            asideDescription: 'Verify your email address to secure your account and keep receiving important messages.',
+            asideFootnote: 'The link works once and expires, so nobody else can reuse it.'
+          }
+        },
+        loadComponent: () =>
+          import('./modules/verify-email/features/verify-email/verify-email').then((c) => c.AuthVerifyEmail)
       }
     ]
   }

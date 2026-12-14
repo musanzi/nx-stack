@@ -27,7 +27,7 @@ export class AuthResetPassword {
   });
   protected resetPasswordForm = form(this.resetPasswordFormModel, (form) => {
     required(form.password, { message: 'You must enter a password' });
-    minLength(form.password, 6, { message: 'The password must contain at least 6 characters' });
+    minLength(form.password, 8, { message: 'The password must contain at least 8 characters' });
     required(form.confirmPassword, {
       message: 'You must confirm your password'
     });

@@ -18,6 +18,16 @@ export class UserResponse {
   @ApiProperty({ example: 'john.doe@example.com' })
   email: string;
 
+  @ApiProperty({ example: true })
+  emailVerified: boolean;
+
+  @ApiPropertyOptional({
+    example: 'john.new@example.com',
+    description: 'Address waiting for verification before it replaces email',
+    oneOf: [{ type: 'string' }, { type: 'null' }]
+  })
+  pendingEmail: string | null;
+
   @ApiProperty({ example: 'John Doe' })
   name: string;
 

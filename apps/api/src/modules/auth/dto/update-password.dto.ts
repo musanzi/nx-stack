@@ -1,8 +1,15 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class UpdatePasswordDto {
-  @ApiProperty({ example: 'newSecret123', minLength: 6 })
-  @MinLength(6)
+  @ApiPropertyOptional({ example: 'currentSecret123', description: 'Required when the account already has a password' })
+  @IsOptional()
+  @IsString()
+  currentPassword?: string;
+
+  @ApiProperty({ example: 'newSecret123', minLength: 8, maxLength: 128 })
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
   password: string;
 }

@@ -1,5 +1,6 @@
 import { CallHandler, ExecutionContext, HttpStatus, Injectable, NestInterceptor, StreamableFile } from '@nestjs/common';
 import { Response } from 'express';
+import { REDIRECT_METADATA } from '@nestjs/common/constants';
 import { Observable, map } from 'rxjs';
 import { IApiResponse } from '../interfaces';
 
@@ -11,6 +12,7 @@ export class ApiResponseInterceptor<T> implements NestInterceptor<T, IApiRespons
     return next.handle().pipe(
       map((data) => {
         if (
+          Reflect.hasMetadata(REDIRECT_METADATA, context.getHandler()) ||
           response.headersSent ||
           response.statusCode === HttpStatus.NO_CONTENT ||
           response.statusCode === HttpStatus.NOT_MODIFIED ||

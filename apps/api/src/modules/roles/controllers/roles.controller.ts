@@ -5,16 +5,16 @@ import { ApiPaginatedResponse } from '@api/shared/decorators';
 import { CreateRoleDto, FilterRolesDto, UpdateRoleDto } from '../dto';
 import { RoleResponse } from '../interfaces';
 import { Role } from '../entities';
-import { HasRoles } from '@api/modules/auth/decorators';
-import { Roles } from '@api/modules/auth/enums';
+import { Can } from '@nestjs/authorization';
+import { AdminPolicy } from '@api/modules/auth/policies';
 import { CreateRole, DeleteRole, UpdateRole } from '../commands';
 import { FindRoleById, FindRoles } from '../queries';
 
 @ApiTags('roles')
 @Controller('roles')
+@Can(AdminPolicy, 'administer')
 export class RolesController extends AbstractController {
   @Post()
-  @HasRoles([Roles.ADMIN])
   @ApiOperation({ summary: 'Create a role (admin only)' })
   @ApiCreatedResponse({ type: RoleResponse, description: 'Role created' })
   create(@Body() dto: CreateRoleDto): Promise<Role> {
@@ -22,7 +22,6 @@ export class RolesController extends AbstractController {
   }
 
   @Get()
-  @HasRoles([Roles.ADMIN])
   @ApiOperation({ summary: 'List roles with pagination (admin only)' })
   @ApiPaginatedResponse(
     RoleResponse,
@@ -33,7 +32,6 @@ export class RolesController extends AbstractController {
   }
 
   @Get(':id')
-  @HasRoles([Roles.ADMIN])
   @ApiOperation({ summary: 'Find a role by id (admin only)' })
   @ApiOkResponse({ type: RoleResponse, description: 'Role found' })
   findOne(@Param('id') id: string): Promise<Role> {
@@ -41,7 +39,6 @@ export class RolesController extends AbstractController {
   }
 
   @Patch(':id')
-  @HasRoles([Roles.ADMIN])
   @ApiOperation({ summary: 'Update a role (admin only)' })
   @ApiOkResponse({ type: RoleResponse, description: 'Role updated' })
   update(@Param('id') id: string, @Body() updateRoleDto: UpdateRoleDto): Promise<Role> {
@@ -49,7 +46,6 @@ export class RolesController extends AbstractController {
   }
 
   @Delete(':id')
-  @HasRoles([Roles.ADMIN])
   @ApiOperation({ summary: 'Delete a role (admin only)' })
   @ApiOkResponse({ description: 'Role deleted' })
   remove(@Param('id') id: string): Promise<void> {

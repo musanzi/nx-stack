@@ -1,32 +1,16 @@
-import { BadRequestException, Logger } from '@nestjs/common';
-import { CommandBus, CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
-import { IUserResponse } from '@api/modules/users/interfaces';
-import { UpdateUser } from '@api/modules/users/commands';
+import { BadRequestException } from '@nestjs/common';
+import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
+import { PasswordResetService } from '@nestjs/authentication';
 import { ResetPassword } from '../impl';
 
 @CommandHandler(ResetPassword)
-export class ResetPasswordHandler implements ICommandHandler<ResetPassword, IUserResponse> {
-  private readonly logger = new Logger(ResetPasswordHandler.name);
+export class ResetPasswordHandler implements ICommandHandler<ResetPassword, void> {
+  constructor(private readonly passwordResetService: PasswordResetService) {}
 
-  constructor(
-    private readonly commandBus: CommandBus,
-    private readonly jwtService: JwtService,
-    private readonly configService: ConfigService
-  ) {}
-
-  async execute(command: ResetPassword): Promise<IUserResponse> {
+  async execute(command: ResetPassword): Promise<void> {
     const { token, password } = command.resetPasswordDto;
+    const result = await this.passwordResetService.reset(token, password);
 
-    try {
-      const secret = this.configService.get<string>('JWT_SECRET');
-      const payload = await this.jwtService.verifyAsync(token, { secret });
-
-      return await this.commandBus.execute(new UpdateUser(payload.sub, { password }));
-    } catch (error) {
-      this.logger.error(`Reset password failed: ${error instanceof Error ? error.message : String(error)}`);
-      throw new BadRequestException('Mot de passe invalide');
-    }
+    if (!result) throw new BadRequestException('Lien de réinitialisation invalide ou expiré');
   }
 }

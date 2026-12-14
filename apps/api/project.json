@@ -38,7 +38,8 @@
     "db-migrate": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "typeorm migration:generate ./src/modules/database/migrations/$name -d ../../dist/apps/api/src/modules/database/orm.config.js",
+        "command": "typeorm migration:generate ./src/modules/database/migrations/{args.name} -d ../../dist/apps/api/src/modules/database/orm.config.js",
+        "forwardAllArgs": false,
         "cwd": "apps/api"
       },
       "dependsOn": ["build"],

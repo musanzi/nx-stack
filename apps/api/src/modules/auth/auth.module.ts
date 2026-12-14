@@ -1,20 +1,39 @@
+import './authentication.types';
 import { Module } from '@nestjs/common';
-import { AuthController } from './controllers';
-import { LocalStrategy, GoogleStrategy } from './strategies';
-import { UsersModule } from '../users';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthController } from './controllers';
+import { UsersModule } from '../users';
 import { Role } from '../roles/entities';
-import { User } from '../users/entities';
-import { PassportModule } from '@nestjs/passport';
-import { JwtModule } from '@nestjs/jwt';
+import { User, UserIdentity } from '../users/entities';
 import { CommandHandlers } from './commands/handlers';
 import { QueryHandlers } from './queries/handlers';
 import { EventHandlers } from './events/handlers';
-import { SessionSerializer } from './serializers';
+import { AdminPolicy } from './policies';
+import {
+  AccountEmailVerificationProvider,
+  AccountPasswordResetProvider,
+  GoogleAccountResolver,
+  PasswordVerifier,
+  RedisAuthenticationStore,
+  SessionAuthProvider,
+  authenticationRedisProvider
+} from './providers';
 
 @Module({
-  imports: [UsersModule, TypeOrmModule.forFeature([User, Role]), PassportModule, JwtModule],
+  imports: [UsersModule, TypeOrmModule.forFeature([User, Role, UserIdentity])],
   controllers: [AuthController],
-  providers: [LocalStrategy, GoogleStrategy, SessionSerializer, ...CommandHandlers, ...QueryHandlers, ...EventHandlers]
+  providers: [
+    authenticationRedisProvider,
+    RedisAuthenticationStore,
+    SessionAuthProvider,
+    AccountPasswordResetProvider,
+    AccountEmailVerificationProvider,
+    GoogleAccountResolver,
+    PasswordVerifier,
+    AdminPolicy,
+    ...CommandHandlers,
+    ...QueryHandlers,
+    ...EventHandlers
+  ]
 })
 export class AuthModule {}

@@ -6,7 +6,7 @@ import { MatDivider } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { Message } from '@web/shared/ui';
 
@@ -31,8 +31,14 @@ import { SignInStore } from '@web/domains/auth/modules/sign-in/data-access';
 export class AuthSignIn {
   protected readonly authStore = inject(SignInStore);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly googleSignInUrl = this.authStore.googleSignInUrl;
   protected successMessage = signal<string | null>(this.getSuccessMessage());
+  protected googleError = signal(
+    this.route.snapshot.queryParamMap.get('error') === 'google'
+      ? 'Google sign in failed. If your account already has a password, sign in with it, then link Google from your profile.'
+      : ''
+  );
 
   protected signInFormModel = signal({
     email: 'admin@admin.com',
@@ -51,6 +57,10 @@ export class AuthSignIn {
     submit(this.signInForm, async () => {
       this.authStore.signIn(this.signInFormModel());
     });
+  }
+
+  resendVerification(): void {
+    this.authStore.resendVerification(this.signInFormModel().email);
   }
 
   private getSuccessMessage(): string | null {

@@ -12,6 +12,7 @@ import { IProfileState } from '@web/domains/common/modules/profile/interfaces';
 
 const initialState: IProfileState = {
   isUpdatingProfile: false,
+  pendingEmailResent: false,
   isUpdatingProfileImage: false,
   isUpdatingPassword: false,
   profileUpdated: false,
@@ -94,6 +95,22 @@ export const ProfileStore = signalStore(
               return EMPTY;
             }),
             finalize(() => patchState(store, { isUpdatingPassword: false }))
+          );
+        })
+      )
+    ),
+    resendPendingEmailVerification: rxMethod<void>(
+      pipe(
+        concatMap(() => {
+          patchState(store, { pendingEmailResent: false, profileError: '' });
+          return _http.post<void>('/auth/me/email/resend', {}).pipe(
+            tap(() => patchState(store, { pendingEmailResent: true })),
+            catchError((error: unknown) => {
+              patchState(store, {
+                profileError: getApiErrorMessage(error, 'Impossible d’envoyer un nouveau lien. Veuillez réessayer.')
+              });
+              return EMPTY;
+            })
           );
         })
       )

@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { patchState, signalStore, withMethods, withProps, withState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
-import type { IResetPasswordDto, IUserResponse } from '@nx-stack/api-contracts';
+import type { IResetPasswordDto } from '@nx-stack/api-contracts';
 import { catchError, concatMap, EMPTY, finalize, pipe, tap } from 'rxjs';
 
 import { getApiErrorMessage } from '@/app/core/api';
@@ -19,7 +19,7 @@ export const ResetPasswordStore = signalStore(
       pipe(
         concatMap((payload) => {
           patchState(store, { isLoading: true, error: '' });
-          return _http.post<IUserResponse>('/auth/password/reset', payload).pipe(
+          return _http.post<void>('/auth/password/reset', payload).pipe(
             tap(() => {
               void _router.navigate(['/auth/sign-in']);
             }),

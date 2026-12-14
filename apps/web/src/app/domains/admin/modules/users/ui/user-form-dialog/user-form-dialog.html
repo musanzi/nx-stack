@@ -13,6 +13,9 @@
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Email address</mat-label>
       <input matInput type="email" [formField]="userForm.email" autocomplete="email" />
+      @if (data.user) {
+        <mat-hint>A new address takes effect once the user opens the verification link sent to it.</mat-hint>
+      }
       @if (userForm.email().touched() && userForm.email().errors().length) {
         <mat-error>{{ userForm.email().errors()[0].message }}</mat-error>
       }

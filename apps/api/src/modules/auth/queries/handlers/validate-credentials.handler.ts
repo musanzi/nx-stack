@@ -1,29 +1,38 @@
-import { UnauthorizedException } from '@nestjs/common';
-import { IQueryHandler, QueryBus, QueryHandler } from '@nestjs/cqrs';
-import { compare } from 'bcryptjs';
+import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { InjectRepository } from '@nestjs/typeorm';
+import { PasswordHasher } from '@nestjs/authentication';
+import { Repository } from 'typeorm';
+import { User } from '@api/modules/users/entities';
 import { IUserResponse } from '@api/modules/users/interfaces';
+import { mapUserRoles } from '@api/modules/users/helpers';
 import { ValidateCredentials } from '../impl';
-import { FindUserByEmail } from '@api/modules/users/queries';
+import { PasswordVerifier } from '../../providers';
 
 @QueryHandler(ValidateCredentials)
-export class ValidateCredentialsHandler implements IQueryHandler<ValidateCredentials, IUserResponse> {
-  constructor(private readonly queryBus: QueryBus) {}
+export class ValidateCredentialsHandler implements IQueryHandler<ValidateCredentials, IUserResponse | null> {
+  constructor(
+    @InjectRepository(User)
+    private readonly users: Repository<User>,
+    private readonly passwordVerifier: PasswordVerifier,
+    private readonly passwordHasher: PasswordHasher
+  ) {}
 
-  async execute(query: ValidateCredentials): Promise<IUserResponse> {
-    const unauthorized = new UnauthorizedException('Les identifiants saisis sont invalides');
+  async execute(query: ValidateCredentials): Promise<IUserResponse | null> {
+    const found = await this.users
+      .createQueryBuilder('user')
+      .addSelect('user.password')
+      .leftJoinAndSelect('user.roles', 'roles')
+      .where('user.email = :email', { email: query.email })
+      .getOne();
 
-    try {
-      const user = await this.queryBus.execute(new FindUserByEmail(query.email, true));
+    const valid = await this.passwordVerifier.verify(query.password, found?.password);
+    if (!valid || !found) return null;
 
-      if (!user?.password) throw unauthorized;
-
-      const isPasswordValid = await compare(query.password, user.password);
-      if (!isPasswordValid) throw unauthorized;
-
-      return await this.queryBus.execute(new FindUserByEmail(query.email));
-    } catch (error) {
-      if (error instanceof UnauthorizedException) throw error;
-      throw unauthorized;
+    if (this.passwordVerifier.needsRehash(found.password)) {
+      await this.users.update({ id: found.id }, { password: await this.passwordHasher.hash(query.password) });
     }
+
+    delete found.password;
+    return mapUserRoles(found);
   }
 }

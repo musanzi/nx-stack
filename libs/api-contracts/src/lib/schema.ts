@@ -29,7 +29,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register a new user */
+        /** Register a new user and email a verification link */
         post: operations["AuthController_signUp"];
         delete?: never;
         options?: never;
@@ -61,8 +61,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Start Google OAuth sign in */
-        get: operations["AuthController_googleAuth"];
+        /** Start Google sign in, or link Google to the signed-in account with link=true */
+        get: operations["AuthController_googleSignIn"];
         put?: never;
         post?: never;
         delete?: never;
@@ -78,7 +78,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Google OAuth redirect callback */
+        /** Google sign in callback */
         get: operations["AuthController_googleCallback"];
         put?: never;
         post?: never;
@@ -135,7 +135,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update the current user profile */
+        /** Update the current user profile; a new email becomes pendingEmail until verified */
         patch: operations["AuthController_updateProfile"];
         trace?: never;
     };
@@ -152,7 +152,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update the current user password */
+        /** Update the current user password and sign out other sessions */
         patch: operations["AuthController_updatePassword"];
         trace?: never;
     };
@@ -182,8 +182,59 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reset password with a token */
+        /** Reset password with a token and sign out every session */
         post: operations["AuthController_resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/email/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify an email address with the emailed token */
+        post: operations["AuthController_verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/email/verification/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email a new verification link to an unverified account */
+        post: operations["AuthController_resendEmailVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/email/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email a new verification link to the pending email address */
+        post: operations["AuthController_resendPendingEmailVerification"];
         delete?: never;
         options?: never;
         head?: never;
@@ -378,6 +429,13 @@ export interface components {
             updatedAt: string;
             /** @example john.doe@example.com */
             email: string;
+            /** @example true */
+            emailVerified: boolean;
+            /**
+             * @description Address waiting for verification before it replaces email
+             * @example john.new@example.com
+             */
+            pendingEmail?: string | null;
             /** @example John Doe */
             name: string;
             /** @example https://example.com/avatar.png */
@@ -405,6 +463,11 @@ export interface components {
             name?: string;
         };
         UpdatePasswordDto: {
+            /**
+             * @description Required when the account already has a password
+             * @example currentSecret123
+             */
+            currentPassword?: string;
             /** @example newSecret123 */
             password: string;
         };
@@ -420,6 +483,17 @@ export interface components {
             token: string;
             /** @example newSecret123 */
             password: string;
+        };
+        VerifyEmailDto: {
+            /** @example verification-token */
+            token: string;
+        };
+        ResendEmailVerificationDto: {
+            /**
+             * Format: email
+             * @example john.doe@example.com
+             */
+            email: string;
         };
         CreateUserDto: {
             /**
@@ -696,18 +770,28 @@ export interface operations {
                     "application/json": components["schemas"]["UserResponse"];
                 };
             };
+            /** @description Email address not verified yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
-    AuthController_googleAuth: {
+    AuthController_googleSignIn: {
         parameters: {
-            query?: never;
+            query?: {
+                link?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            200: {
+            /** @description Redirect to Google */
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -724,7 +808,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            /** @description Redirect to the web application */
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -742,7 +827,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Signed out */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -831,8 +916,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Password reset email sent */
-            200: {
+            /** @description A reset email is sent when the address belongs to an account */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -854,13 +939,73 @@ export interface operations {
         };
         responses: {
             /** @description Password reset */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["UserResponse"];
+                content?: never;
+            };
+        };
+    };
+    AuthController_verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailDto"];
+            };
+        };
+        responses: {
+            /** @description Email address verified */
+            204: {
+                headers: {
+                    [name: string]: unknown;
                 };
+                content?: never;
+            };
+        };
+    };
+    AuthController_resendEmailVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendEmailVerificationDto"];
+            };
+        };
+        responses: {
+            /** @description A link is sent when the address belongs to an unverified account */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_resendPendingEmailVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verification link sent */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

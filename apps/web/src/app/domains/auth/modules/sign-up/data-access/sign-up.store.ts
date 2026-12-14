@@ -21,7 +21,11 @@ export const SignUpStore = signalStore(
           patchState(store, { isLoading: true, error: '' });
           return _http.post<IUserResponse>('/auth/signup', payload).pipe(
             tap(() => {
-              void _router.navigate(['/auth/sign-in']);
+              void _router.navigate(['/auth/sign-in'], {
+                state: {
+                  successMessage: 'Account created. Check your inbox to verify your email address, then sign in.'
+                }
+              });
             }),
             catchError((error: unknown) => {
               patchState(store, {

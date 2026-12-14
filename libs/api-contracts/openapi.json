@@ -273,7 +273,7 @@
             }
           }
         },
-        "summary": "Register a new user",
+        "summary": "Register a new user and email a verification link",
         "tags": [
           "auth"
         ]
@@ -303,6 +303,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Email address not verified yet"
           }
         },
         "summary": "Sign in with email and password",
@@ -313,14 +316,23 @@
     },
     "/auth/signin/google": {
       "get": {
-        "operationId": "AuthController_googleAuth",
-        "parameters": [],
+        "operationId": "AuthController_googleSignIn",
+        "parameters": [
+          {
+            "name": "link",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
-          "200": {
-            "description": ""
+          "302": {
+            "description": "Redirect to Google"
           }
         },
-        "summary": "Start Google OAuth sign in",
+        "summary": "Start Google sign in, or link Google to the signed-in account with link=true",
         "tags": [
           "auth"
         ]
@@ -331,11 +343,11 @@
         "operationId": "AuthController_googleCallback",
         "parameters": [],
         "responses": {
-          "200": {
-            "description": ""
+          "302": {
+            "description": "Redirect to the web application"
           }
         },
-        "summary": "Google OAuth redirect callback",
+        "summary": "Google sign in callback",
         "tags": [
           "auth"
         ]
@@ -346,7 +358,7 @@
         "operationId": "AuthController_signOut",
         "parameters": [],
         "responses": {
-          "200": {
+          "204": {
             "description": "Signed out"
           }
         },
@@ -404,7 +416,7 @@
             }
           }
         },
-        "summary": "Update the current user profile",
+        "summary": "Update the current user profile; a new email becomes pendingEmail until verified",
         "tags": [
           "auth"
         ]
@@ -436,7 +448,7 @@
             }
           }
         },
-        "summary": "Update the current user password",
+        "summary": "Update the current user password and sign out other sessions",
         "tags": [
           "auth"
         ]
@@ -457,8 +469,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Password reset email sent"
+          "202": {
+            "description": "A reset email is sent when the address belongs to an account"
           }
         },
         "summary": "Request a password reset email",
@@ -482,18 +494,76 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Password reset",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserResponse"
-                }
+          "204": {
+            "description": "Password reset"
+          }
+        },
+        "summary": "Reset password with a token and sign out every session",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/email/verify": {
+      "post": {
+        "operationId": "AuthController_verifyEmail",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailDto"
               }
             }
           }
         },
-        "summary": "Reset password with a token",
+        "responses": {
+          "204": {
+            "description": "Email address verified"
+          }
+        },
+        "summary": "Verify an email address with the emailed token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/email/verification/resend": {
+      "post": {
+        "operationId": "AuthController_resendEmailVerification",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendEmailVerificationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "A link is sent when the address belongs to an unverified account"
+          }
+        },
+        "summary": "Email a new verification link to an unverified account",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/me/email/resend": {
+      "post": {
+        "operationId": "AuthController_resendPendingEmailVerification",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Verification link sent"
+          }
+        },
+        "summary": "Email a new verification link to the pending email address",
         "tags": [
           "auth"
         ]
@@ -1205,7 +1275,8 @@
           },
           "password": {
             "type": "string",
-            "minLength": 6,
+            "minLength": 8,
+            "maxLength": 128,
             "example": "secret123"
           }
         },
@@ -1235,6 +1306,22 @@
           "email": {
             "type": "string",
             "example": "john.doe@example.com"
+          },
+          "emailVerified": {
+            "type": "boolean",
+            "example": true
+          },
+          "pendingEmail": {
+            "example": "john.new@example.com",
+            "description": "Address waiting for verification before it replaces email",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "type": "string",
@@ -1266,6 +1353,7 @@
           "createdAt",
           "updatedAt",
           "email",
+          "emailVerified",
           "name",
           "roles"
         ]
@@ -1275,10 +1363,12 @@
         "properties": {
           "email": {
             "type": "string",
+            "maxLength": 320,
             "example": "john.doe@example.com"
           },
           "password": {
             "type": "string",
+            "maxLength": 4096,
             "example": "secret123"
           }
         },
@@ -1304,9 +1394,15 @@
       "UpdatePasswordDto": {
         "type": "object",
         "properties": {
+          "currentPassword": {
+            "type": "string",
+            "example": "currentSecret123",
+            "description": "Required when the account already has a password"
+          },
           "password": {
             "type": "string",
-            "minLength": 6,
+            "minLength": 8,
+            "maxLength": 128,
             "example": "newSecret123"
           }
         },
@@ -1336,13 +1432,39 @@
           },
           "password": {
             "type": "string",
-            "minLength": 6,
+            "minLength": 8,
+            "maxLength": 128,
             "example": "newSecret123"
           }
         },
         "required": [
           "token",
           "password"
+        ]
+      },
+      "VerifyEmailDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "example": "verification-token"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "ResendEmailVerificationDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "john.doe@example.com"
+          }
+        },
+        "required": [
+          "email"
         ]
       },
       "CreateUserDto": {

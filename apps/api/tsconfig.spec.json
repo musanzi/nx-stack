@@ -3,7 +3,7 @@
   "compilerOptions": {
     "noEmit": true,
     "incremental": false,
-    "types": ["node", "passport", "multer", "express-session"]
+    "types": ["node", "multer"]
   },
   "include": ["src/**/*.spec.ts", "vitest.config.mts", "test-setup.ts"],
   "exclude": ["node_modules", "dist"]

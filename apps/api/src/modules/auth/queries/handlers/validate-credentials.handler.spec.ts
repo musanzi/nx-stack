@@ -1,55 +1,77 @@
-import { UnauthorizedException } from '@nestjs/common';
-import { QueryBus } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
-import { hashSync } from 'bcryptjs';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { PasswordHasher } from '@nestjs/authentication';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FindUserByEmail } from '@api/modules/users/queries';
+import { Role } from '@api/modules/roles/entities';
+import { User } from '@api/modules/users/entities';
+import { PasswordVerifier } from '../../providers';
 import { ValidateCredentials } from '../impl';
 import { ValidateCredentialsHandler } from './validate-credentials.handler';
 
 describe('ValidateCredentialsHandler', () => {
-  const password = hashSync('correct-password', 4);
-  const execute = vi.fn();
+  const getOne = vi.fn();
+  const queryBuilder = {
+    addSelect: () => queryBuilder,
+    leftJoinAndSelect: () => queryBuilder,
+    where: () => queryBuilder,
+    getOne
+  };
+  const update = vi.fn();
+  const verify = vi.fn();
+  const needsRehash = vi.fn();
+  const hash = vi.fn();
+  const storedUser = () =>
+    Object.assign(new User(), {
+      id: 'user-1',
+      email: 'alice@example.com',
+      name: 'Alice',
+      password: 'stored-hash',
+      roles: [Object.assign(new Role(), { id: 'role-1', name: 'admin' })]
+    });
   let handler: ValidateCredentialsHandler;
 
   beforeEach(async () => {
-    execute.mockReset();
+    getOne.mockReset().mockResolvedValue(storedUser());
+    update.mockReset();
+    verify.mockReset().mockResolvedValue(true);
+    needsRehash.mockReset().mockReturnValue(false);
+    hash.mockReset().mockResolvedValue('scrypt-hash');
     const module = await Test.createTestingModule({
-      providers: [ValidateCredentialsHandler, { provide: QueryBus, useValue: { execute } }]
+      providers: [
+        ValidateCredentialsHandler,
+        { provide: getRepositoryToken(User), useValue: { createQueryBuilder: () => queryBuilder, update } },
+        { provide: PasswordVerifier, useValue: { verify, needsRehash } },
+        { provide: PasswordHasher, useValue: { hash } }
+      ]
     }).compile();
     handler = module.get(ValidateCredentialsHandler);
   });
 
-  it('returns the public user after validating credentials', async () => {
-    const user = { id: 'user-1', email: 'user@example.com', roles: ['user'] };
-    execute.mockResolvedValueOnce({ ...user, password }).mockResolvedValueOnce(user);
-
-    await expect(handler.execute(new ValidateCredentials(user.email, 'correct-password'))).resolves.toEqual(user);
-    expect(execute).toHaveBeenLastCalledWith(new FindUserByEmail(user.email));
+  it('returns the user with role names and without the password hash', async () => {
+    const user = await handler.execute(new ValidateCredentials('alice@example.com', 'secret'));
+    expect(user).toEqual(expect.objectContaining({ id: 'user-1', roles: ['admin'] }));
+    expect(user).not.toHaveProperty('password');
+    expect(update).not.toHaveBeenCalled();
   });
 
-  it.each([null, {}, { password: '' }, { password }])('rejects missing or incorrect credentials: %j', async (user) => {
-    execute.mockResolvedValueOnce(user);
-
-    await expect(handler.execute(new ValidateCredentials('user@example.com', 'wrong-password'))).rejects.toThrow(
-      UnauthorizedException
-    );
-    expect(execute).toHaveBeenCalledTimes(1);
+  it('checks a password even for an unknown email, so timing does not reveal accounts', async () => {
+    getOne.mockResolvedValue(null);
+    verify.mockResolvedValue(false);
+    await expect(handler.execute(new ValidateCredentials('nobody@example.com', 'secret'))).resolves.toBeNull();
+    expect(verify).toHaveBeenCalledWith('secret', undefined);
   });
 
-  it('does not expose lookup failures', async () => {
-    execute.mockRejectedValue(new Error('database details'));
-
-    await expect(handler.execute(new ValidateCredentials('user@example.com', 'password'))).rejects.toThrow(
-      'Les identifiants saisis sont invalides'
-    );
+  it('rejects a wrong password without rehashing', async () => {
+    verify.mockResolvedValue(false);
+    needsRehash.mockReturnValue(true);
+    await expect(handler.execute(new ValidateCredentials('alice@example.com', 'wrong'))).resolves.toBeNull();
+    expect(update).not.toHaveBeenCalled();
   });
 
-  it('rejects a failed public-user lookup after password validation', async () => {
-    execute.mockResolvedValueOnce({ password }).mockRejectedValueOnce(new Error('lookup failed'));
-
-    await expect(handler.execute(new ValidateCredentials('user@example.com', 'correct-password'))).rejects.toThrow(
-      UnauthorizedException
-    );
+  it('replaces a legacy hash with a scrypt hash after a successful sign in', async () => {
+    needsRehash.mockReturnValue(true);
+    await handler.execute(new ValidateCredentials('alice@example.com', 'secret'));
+    expect(hash).toHaveBeenCalledWith('secret');
+    expect(update).toHaveBeenCalledWith({ id: 'user-1' }, { password: 'scrypt-hash' });
   });
 });

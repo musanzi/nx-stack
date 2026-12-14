@@ -13,6 +13,10 @@
     </a>
   </div>
 
+  @if (googleError()) {
+    <message class="mt-6" [message]="googleError()" (dismissed)="googleError.set('')" />
+  }
+
   <form class="mt-8" (submit)="signIn($event)">
     <div class="flex flex-col gap-y-4">
       <mat-form-field class="w-full">
@@ -62,6 +66,21 @@
     }
     @if (authStore.error(); as error) {
       <message class="mt-4" [message]="error" (dismissed)="authStore.clearError()" />
+    }
+    @if (authStore.emailUnverified()) {
+      <button
+        type="button"
+        matButton="outlined"
+        class="mt-4 w-full"
+        [disabled]="authStore.isLoading()"
+        (click)="resendVerification()">
+        Resend verification email
+      </button>
+    }
+    @if (authStore.verificationSent()) {
+      <p role="status" class="mt-4 text-sm text-green-700">
+        If this account still needs verification, a new link is on its way. Check your inbox.
+      </p>
     }
 
     <button
