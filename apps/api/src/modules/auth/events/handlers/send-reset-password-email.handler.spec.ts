@@ -1,39 +1,41 @@
-import { MailerService } from '@nestjs-modules/mailer';
+import { Logger } from '@nestjs/common';
+import { InMemoryMailTransport } from '@nestjs/mail';
 import { Test } from '@nestjs/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createTestMailModule } from '@api/shared/testing/mail';
+import { ResetPasswordMail } from '../../mails';
 import { ResetPasswordRequestedEvent } from '../impl';
 import { SendResetPasswordEmailHandler } from './send-reset-password-email.handler';
 
 describe('SendResetPasswordEmailHandler', () => {
-  const sendMail = vi.fn<MailerService['sendMail']>();
+  const mailbox = new InMemoryMailTransport();
   const event = new ResetPasswordRequestedEvent(
     { name: 'Alice', email: 'alice@example.com' },
-    'https://web.example/reset?token=test-token'
+    'https://web.example/reset?token=test-token&source=email'
   );
   let handler: SendResetPasswordEmailHandler;
 
   beforeEach(async () => {
-    sendMail.mockReset().mockResolvedValue(undefined);
+    mailbox.clear();
     const module = await Test.createTestingModule({
-      providers: [SendResetPasswordEmailHandler, { provide: MailerService, useValue: { sendMail } }]
+      imports: [createTestMailModule(mailbox)],
+      providers: [SendResetPasswordEmailHandler, ResetPasswordMail]
     }).compile();
     handler = module.get(SendResetPasswordEmailHandler);
   });
 
-  it('sends the reset action and fallback link to the account email', async () => {
+  it('sends the reset action and a readable fallback link to the account email', async () => {
     await handler.handle(event);
-    expect(sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: event.user.email,
-        subject: 'Réinitialisation du mot de passe',
-        html: expect.stringContaining(`href="${event.link}"`),
-        text: expect.stringContaining(event.link)
-      })
-    );
+    const mail = mailbox.assertSent({ to: event.user.email });
+    expect(mail.subject).toBe('Réinitialisation du mot de passe');
+    expect(mail.link('/reset').href).toBe(event.link);
+    expect(mail.text).toContain(event.link);
   });
 
-  it('translates mail delivery failures', async () => {
-    sendMail.mockRejectedValue(new Error('SMTP details'));
-    await expect(handler.handle(event)).rejects.toThrow("Envoi d'email impossible");
+  it('logs the cause of a delivery failure without throwing', async () => {
+    mailbox.failNext(new Error('SMTP details'));
+    await expect(handler.handle(event)).resolves.toBeUndefined();
+    mailbox.assertNotSent();
+    expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('SMTP details'));
   });
 });

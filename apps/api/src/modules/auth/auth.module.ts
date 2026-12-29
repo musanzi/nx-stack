@@ -8,6 +8,7 @@ import { User, UserIdentity } from '../users/entities';
 import { CommandHandlers } from './commands/handlers';
 import { QueryHandlers } from './queries/handlers';
 import { EventHandlers } from './events/handlers';
+import { Mails } from './mails';
 import { AdminPolicy } from './policies';
 import {
   AccountEmailVerificationProvider,
@@ -33,7 +34,8 @@ import {
     AdminPolicy,
     ...CommandHandlers,
     ...QueryHandlers,
-    ...EventHandlers
+    ...EventHandlers,
+    ...Mails
   ]
 })
 export class AuthModule {}

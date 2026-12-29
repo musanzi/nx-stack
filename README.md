@@ -38,7 +38,7 @@ GOOGLE_REDIRECT_URI=http://localhost:8000/auth/google/redirect
 FRONTEND_URI=http://localhost:4200
 ```
 
-The Google OAuth placeholders let the API start locally. To use Google sign-in, replace them with real credentials. Leave SMTP credentials empty for Mailpit.
+The Google OAuth placeholders let the API start locally. To use Google sign-in, replace them with real credentials. Leave SMTP credentials empty for Mailpit. `compose.dev.yml` sets `MAIL_STARTTLS=opportunistic` because Mailpit has no encryption.
 
 ```sh
 docker compose -f compose.dev.yml up -d --build
@@ -60,7 +60,7 @@ Run the seed only with development data. Each run resets these accounts' passwor
 
 ### Running on the host
 
-Run PostgreSQL and Redis locally, and provide an SMTP server. Configure the database through the `DB_*` variables in `.env`. Set `DB_HOST=localhost` and `REDIS_URL=redis://localhost:6379`. Set `MAIL_HOST` and `MAIL_PORT` to your SMTP server's host and port. The supplied Compose files do not publish PostgreSQL or Redis ports to the host.
+Run PostgreSQL and Redis locally, and provide an SMTP server. Configure the database through the `DB_*` variables in `.env`. Set `DB_HOST=localhost` and `REDIS_URL=redis://localhost:6379`. Set `MAIL_HOST` and `MAIL_PORT` to your SMTP server's host and port. A server on `localhost` may be unencrypted; for any other unencrypted server, set `MAIL_STARTTLS=opportunistic`. The supplied Compose files do not publish PostgreSQL or Redis ports to the host.
 
 ```sh
 corepack enable
@@ -102,7 +102,7 @@ After API behavior changes, run `pnpm test:api` and `pnpm typecheck:api:tests`.
 
 Place `*.spec.ts` files beside the API code under test and import Vitest functions explicitly.
 Use Nest testing modules for dependency-injected providers and call exported helpers directly.
-Mock infrastructure dependencies, such as repositories, mail, and filesystem operations. Keep business logic under test.
+Mock infrastructure dependencies, such as repositories. For email, use `createTestMailModule` with an `InMemoryMailTransport` and read the mail it received. Keep business logic under test.
 
 Test observable business decisions, transformations, errors, and consequential side effects.
 Check that rejected operations do not write data, publish events, or delete files.
@@ -116,6 +116,7 @@ There is no numeric coverage threshold.
 - Import types from `@nx-stack/api-contracts` and commit the OpenAPI document and generated types. Never edit generated files manually.
 - Before you commit application changes, run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`. Git hooks run linting and enforce Conventional Commit messages. GitHub Actions runs the same four checks.
 - When you adapt the starter, update its branding. Set the web app's API URLs in `apps/web/src/environments`. The production configuration uses `https://api.nx-stack.com`. Before deployment, configure real secrets, Google OAuth, SMTP, `MAIL_FROM`, and `FRONTEND_URI`. Keep `.env` private.
+- Outside `localhost`, the API refuses to send email over an unencrypted connection. Port 465 uses TLS from the start; other ports must offer STARTTLS. For a server that offers neither, set `MAIL_STARTTLS` to `opportunistic` or `never`, and leave `MAIL_USERNAME` empty: credentials are never sent unencrypted.
 
 ```sh
 docker compose -f compose.prod.yml up -d --build

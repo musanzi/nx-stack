@@ -1,9 +1,23 @@
-import { describe, expect, it } from 'vitest';
-import { buildEmailBody } from './email-template';
+import { InMemoryMailTransport, Mailer } from '@nestjs/mail';
+import { Test } from '@nestjs/testing';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createTestMailModule } from '@api/shared/testing/mail';
+import { buildEmailHtml } from './email-template';
 
-describe('buildEmailBody', () => {
-  it('escapes user content in HTML while retaining readable plain text', () => {
-    const content = buildEmailBody({
+describe('buildEmailHtml', () => {
+  let mailer: Mailer;
+  const render = (options: Parameters<typeof buildEmailHtml>[0]) =>
+    mailer.render({ subject: options.title, html: buildEmailHtml(options) });
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
+      imports: [createTestMailModule(new InMemoryMailTransport())]
+    }).compile();
+    mailer = module.get(Mailer);
+  });
+
+  it('escapes user content in HTML while retaining readable plain text', async () => {
+    const content = await render({
       title: 'Account <update>',
       greetingName: '<Alice & "Bob">',
       intro: "Don't <script>run()</script>",
@@ -20,8 +34,8 @@ describe('buildEmailBody', () => {
     expect(content.text).toContain('Details & more');
   });
 
-  it('includes an escaped action URL and a readable fallback link', () => {
-    const content = buildEmailBody({
+  it('includes an escaped action URL and a readable fallback link', async () => {
+    const content = await render({
       title: 'Reset',
       greetingName: 'Alice',
       intro: 'Reset your password',
@@ -32,8 +46,8 @@ describe('buildEmailBody', () => {
     expect(content.text).toContain('https://web.example/reset?a=1&b="2"');
   });
 
-  it('includes temporary credentials when explicitly provided', () => {
-    const content = buildEmailBody({
+  it('includes temporary credentials when explicitly provided', async () => {
+    const content = await render({
       title: 'Welcome',
       greetingName: 'Alice',
       intro: 'Account created',
@@ -46,8 +60,8 @@ describe('buildEmailBody', () => {
     expect(content.text).toContain('Change this password');
   });
 
-  it('omits optional content when no action, highlight, body, or note is supplied', () => {
-    const content = buildEmailBody({ title: 'Welcome', greetingName: 'Alice', intro: 'Account created' });
+  it('omits optional content when no action, highlight, body, or note is supplied', async () => {
+    const content = await render({ title: 'Welcome', greetingName: 'Alice', intro: 'Account created' });
     expect(content.html).not.toContain('<a href=');
     expect(content.html).not.toContain('undefined');
     expect(content.text).toContain('Account created');

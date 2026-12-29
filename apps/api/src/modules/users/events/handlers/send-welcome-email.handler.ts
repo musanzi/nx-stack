@@ -1,14 +1,16 @@
-import { BadRequestException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { EventsHandler, IEventHandler } from '@nestjs/cqrs';
-import { MailerService } from '@nestjs-modules/mailer';
 import { EmailVerificationService, PasswordResetService } from '@nestjs/authentication';
-import { buildEmailBody } from '@api/shared/helpers';
+import { Mailer } from '@nestjs/mail';
+import { WelcomeMail } from '../../mails';
 import { WelcomeUserEvent } from '../impl';
 
 @EventsHandler(WelcomeUserEvent)
 export class SendWelcomeEmailHandler implements IEventHandler<WelcomeUserEvent> {
+  private readonly logger = new Logger(SendWelcomeEmailHandler.name);
+
   constructor(
-    private readonly mailerService: MailerService,
+    private readonly mailer: Mailer,
     private readonly passwordResetService: PasswordResetService,
     private readonly emailVerificationService: EmailVerificationService
   ) {}
@@ -21,30 +23,9 @@ export class SendWelcomeEmailHandler implements IEventHandler<WelcomeUserEvent> 
     }
 
     try {
-      const content = buildEmailBody({
-        title: 'Bienvenue sur nx-stack',
-        greetingName: event.user.name,
-        intro: 'Votre compte nx-stack a bien été créé.',
-        note: this.nextStepNote(event)
-      });
-
-      await this.mailerService.sendMail({
-        to: event.user.email,
-        subject: 'Bienvenue sur nx-stack',
-        ...content
-      });
-    } catch {
-      throw new BadRequestException("Envoi d'email impossible");
+      await this.mailer.send(WelcomeMail, { to: event.user.email, data: event });
+    } catch (error) {
+      this.logger.error(`Welcome email delivery failed: ${error instanceof Error ? error.message : String(error)}`);
     }
-  }
-
-  private nextStepNote(event: WelcomeUserEvent): string | undefined {
-    if (event.passwordSetupRequired) {
-      return 'Vous allez recevoir un second email contenant un lien pour définir votre mot de passe.';
-    }
-    if (!event.user.emailVerified) {
-      return 'Vous allez recevoir un second email contenant un lien pour vérifier votre adresse e-mail.';
-    }
-    return undefined;
   }
 }

@@ -3,13 +3,13 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AuthModule, createAuthenticationOptions } from './modules/auth';
 import { DatabaseModule } from './modules/database';
 import { ServeStaticModule } from '@nestjs/serve-static';
-import { getUploadsPath } from './shared/config';
+import { createMailOptions, getUploadsPath } from './shared/config';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { MailerModule } from '@nestjs-modules/mailer';
+import { MailModule } from '@nestjs/mail';
 import { CqrsModule } from '@nestjs/cqrs';
 import { RolesModule } from './modules/roles';
 import { UsersModule } from './modules/users';
@@ -65,21 +65,9 @@ import { ApiResponseInterceptor } from './shared/interceptors';
       rootPath: getUploadsPath(),
       serveRoot: '/uploads'
     }),
-    MailerModule.forRootAsync({
+    MailModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        transport: {
-          host: config.get('MAIL_HOST'),
-          port: +config.get('MAIL_PORT'),
-          auth: config.get('MAIL_USERNAME')
-            ? { user: config.get('MAIL_USERNAME'), pass: config.get('MAIL_PASSWORD') }
-            : undefined
-        },
-        defaults: {
-          from:
-            config.get('MAIL_FROM') || `nx-stack Support <${config.get('MAIL_USERNAME') || 'support@nx-stack.local'}>`
-        }
-      })
+      useFactory: createMailOptions
     }),
     HealthModule,
     DatabaseModule,
