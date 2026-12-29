@@ -12,7 +12,7 @@ This TypeScript monorepo uses pnpm and Nx to manage three projects:
 | `apps/web`           | Public pages, accounts, and administration      | Angular 22 with SSR, Angular Material, Tailwind CSS 4, NgRx Signal Store |
 | `libs/api-contracts` | Generated API types consumed by the web app     | OpenAPI, `openapi-typescript`                                            |
 
-Authentication uses JWT, Redis-backed sessions, and Google sign-in. The API sends email through SMTP and uses Scalar for API documentation.
+Authentication uses Redis-backed sessions and Google sign-in. The API sends email through SMTP and uses Scalar for API documentation.
 
 ## Getting started
 
@@ -22,25 +22,23 @@ Use Docker Compose to run the development environment. To run the apps on your h
 cp -n .env.example .env
 ```
 
-Keep the database credentials from `.env.example`. Add or update these values in `.env`. The example omits `REDIS_URL`.
+Keep the database credentials from `.env.example`. Add or update these values in `.env`.
 
 ```dotenv
 API_PORT=8000
 WEB_PORT=4200
 DB_HOST=db
 REDIS_URL=redis://redis:6379
-MAIL_HOST=mailhog
+MAIL_HOST=mailpit
 MAIL_PORT=1025
-SESSION_SECRET=local-session-secret
 SESSION_MAX_AGE=86400000
-JWT_SECRET=local-jwt-secret
 GOOGLE_CLIENT_ID=development-client
 GOOGLE_SECRET=development-secret
 GOOGLE_REDIRECT_URI=http://localhost:8000/auth/google/redirect
 FRONTEND_URI=http://localhost:4200
 ```
 
-The Google OAuth placeholders let the API start locally. To use Google sign-in, replace them with real credentials. Leave SMTP credentials empty for MailHog.
+The Google OAuth placeholders let the API start locally. To use Google sign-in, replace them with real credentials. Leave SMTP credentials empty for Mailpit.
 
 ```sh
 docker compose -f compose.dev.yml up -d --build
@@ -49,7 +47,7 @@ docker compose -f compose.dev.yml exec api pnpm db:seed
 docker compose -f compose.dev.yml watch
 ```
 
-Open the [web app](http://localhost:4200), [API docs](http://localhost:8000/docs), or [MailHog inbox](http://localhost:8025). The API runs at `http://localhost:8000` and exposes its schema at `/openapi.json`.
+Open the [web app](http://localhost:4200), [API docs](http://localhost:8000/docs), or [Mailpit inbox](http://localhost:8025). The API runs at `http://localhost:8000` and exposes its schema at `/openapi.json`.
 
 The seed creates two accounts:
 
@@ -113,7 +111,7 @@ There is no numeric coverage threshold.
 
 ## Maintenance and deployment
 
-- Follow [AGENTS.md](AGENTS.md). API modules use CQRS and expose their own queries and commands. Web code separates data access, features, interfaces, and presentational UI.
+- Follow [CLAUDE.md](CLAUDE.md) and, for API work, [apps/api/CLAUDE.md](apps/api/CLAUDE.md). API modules use CQRS and expose their own queries and commands. Web code separates data access, features, interfaces, and presentational UI.
 - After API changes, run `pnpm generate:api`. The command builds the API, exports `libs/api-contracts/openapi.json` in Nest preview mode, and generates the shared types. It does not need a running API, database, Redis, or SMTP server. The web app's build, serve, and typecheck targets also run these steps. To use another schema, set `OPENAPI_INPUT` to a schema URL or a local JSON or YAML file.
 - Import types from `@nx-stack/api-contracts` and commit the OpenAPI document and generated types. Never edit generated files manually.
 - Before you commit application changes, run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`. Git hooks run linting and enforce Conventional Commit messages. GitHub Actions runs the same four checks.

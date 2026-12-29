@@ -25,7 +25,7 @@
       "!{projectRoot}/**/*.spec.ts",
       "!{projectRoot}/tsconfig.spec.json",
       "!{projectRoot}/README.md",
-      "!{projectRoot}/AGENTS.md"
+      "!{projectRoot}/CLAUDE.md"
     ]
   },
   "targetDefaults": {
