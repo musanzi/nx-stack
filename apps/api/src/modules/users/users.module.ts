@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { UsersController } from './controllers';
+import { AvatarFilesController, UsersController } from './controllers';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entities';
 import { RolesModule } from '../roles';
@@ -11,7 +11,7 @@ import { Mails } from './mails';
 
 @Module({
   imports: [TypeOrmModule.forFeature([User, Role]), RolesModule],
-  controllers: [UsersController],
+  controllers: [UsersController, AvatarFilesController],
   providers: [...CommandHandlers, ...QueryHandlers, ...EventHandlers, ...Mails]
 })
 export class UsersModule {}

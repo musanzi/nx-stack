@@ -1,8 +1,8 @@
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler, QueryBus } from '@nestjs/cqrs';
-import { promises } from 'fs';
+import { InjectDisk, StorageDisk } from '@nestjs/storage';
 import { basename } from 'node:path';
-import { getUploadsPath } from '@api/shared/config';
+import { AVATARS_DISK } from '@api/shared/config';
 import { IUserResponse } from '../../interfaces';
 import { UploadUserAvatar } from '../impl';
 import { Repository } from 'typeorm';
@@ -17,12 +17,14 @@ export class UploadUserAvatarHandler implements ICommandHandler<UploadUserAvatar
   constructor(
     @InjectRepository(User)
     private readonly repository: Repository<User>,
+    @InjectDisk(AVATARS_DISK)
+    private readonly avatars: StorageDisk,
     private readonly queryBus: QueryBus
   ) {}
 
   async execute(command: UploadUserAvatar): Promise<IUserResponse> {
     const { userId, file } = command;
-    if (!file?.filename) throw new BadRequestException('Image requise');
+    if (!file?.key) throw new BadRequestException('Image requise');
 
     let avatarSaved = false;
 
@@ -38,16 +40,16 @@ export class UploadUserAvatarHandler implements ICommandHandler<UploadUserAvatar
 
         if (!user) throw new NotFoundException('Utilisateur introuvable');
 
-        await repository.update(user.id, { avatar: file.filename });
+        await repository.update(user.id, { avatar: file.key });
         return user.avatar;
       });
       avatarSaved = true;
 
-      if (previousAvatar !== file.filename) await this.removeLocalAvatar(previousAvatar);
+      if (previousAvatar !== file.key) await this.removeStoredAvatar(previousAvatar);
 
       return await this.queryBus.execute(new FindUserById(userId));
     } catch (error) {
-      if (!avatarSaved) await this.removeLocalAvatar(file.filename);
+      if (!avatarSaved) await this.removeStoredAvatar(file.key);
 
       if (error instanceof NotFoundException) throw error;
 
@@ -58,7 +60,7 @@ export class UploadUserAvatarHandler implements ICommandHandler<UploadUserAvatar
     }
   }
 
-  private async removeLocalAvatar(filename: string): Promise<void> {
+  private async removeStoredAvatar(filename: string): Promise<void> {
     if (
       !filename ||
       filename === '.' ||
@@ -70,7 +72,7 @@ export class UploadUserAvatarHandler implements ICommandHandler<UploadUserAvatar
     }
 
     try {
-      await promises.rm(getUploadsPath('profiles', filename), { force: true });
+      await this.avatars.delete(filename);
     } catch (error) {
       this.logger.warn(
         `Avatar cleanup failed file="${filename}": ${error instanceof Error ? error.message : String(error)}`

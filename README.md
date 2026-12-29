@@ -88,7 +88,7 @@ pnpm dev
 
 ## API unit tests
 
-Install the locked dependencies with `pnpm install --frozen-lockfile`. Tests run without a database, Redis, SMTP, an HTTP server, or a private environment file.
+Install the locked dependencies with `pnpm install --frozen-lockfile`. Tests need no running services or private environment file. A few specs start a short-lived server on a free local port.
 
 | Command                                     | Purpose                                |
 | ------------------------------------------- | -------------------------------------- |
@@ -102,7 +102,7 @@ After API behavior changes, run `pnpm test:api` and `pnpm typecheck:api:tests`.
 
 Place `*.spec.ts` files beside the API code under test and import Vitest functions explicitly.
 Use Nest testing modules for dependency-injected providers and call exported helpers directly.
-Mock infrastructure dependencies, such as repositories. For email, use `createTestMailModule` with an `InMemoryMailTransport` and read the mail it received. Keep business logic under test.
+Mock infrastructure dependencies, such as repositories. For email, use `createTestMailModule` with an `InMemoryMailTransport` and read the mail it received. For files, provide an `InMemoryDisk` from `@nestjs/storage`. Keep business logic under test.
 
 Test observable business decisions, transformations, errors, and consequential side effects.
 Check that rejected operations do not write data, publish events, or delete files.
@@ -116,7 +116,9 @@ There is no numeric coverage threshold.
 - Import types from `@nx-stack/api-contracts` and commit the OpenAPI document and generated types. Never edit generated files manually.
 - Before you commit application changes, run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`. Git hooks run linting and enforce Conventional Commit messages. GitHub Actions runs the same four checks.
 - When you adapt the starter, update its branding. Set the web app's API URLs in `apps/web/src/environments`. The production configuration uses `https://api.nx-stack.com`. Before deployment, configure real secrets, Google OAuth, SMTP, `MAIL_FROM`, and `FRONTEND_URI`. Keep `.env` private.
+- Avatars are stored through `@nestjs/storage` on the local disk that `createStorageOptions` configures, in the `profiles` folder of `UPLOADS_DIR`. Uploads accept JPEG, PNG and WebP images up to 5 MB. To move avatars to S3 or R2, return an `S3Disk` from that factory and copy the existing files into the bucket. The API serves only `/uploads/profiles/<file>`; a project that stores other files under `UPLOADS_DIR` needs a disk and a route for each folder.
 - Outside `localhost`, the API refuses to send email over an unencrypted connection. Port 465 uses TLS from the start; other ports must offer STARTTLS. For a server that offers neither, set `MAIL_STARTTLS` to `opportunistic` or `never`, and leave `MAIL_USERNAME` empty: credentials are never sent unencrypted.
+- The API does not start without `MAIL_HOST`, with `MAIL_USERNAME` set but `MAIL_PASSWORD` missing from the environment, or without `MAIL_FROM` when `MAIL_USERNAME` is not an email address.
 
 ```sh
 docker compose -f compose.prod.yml up -d --build

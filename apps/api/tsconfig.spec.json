@@ -3,7 +3,7 @@
   "compilerOptions": {
     "noEmit": true,
     "incremental": false,
-    "types": ["node", "multer"]
+    "types": ["node"]
   },
   "include": ["src/**/*.spec.ts", "vitest.config.mts", "test-setup.ts"],
   "exclude": ["node_modules", "dist"]

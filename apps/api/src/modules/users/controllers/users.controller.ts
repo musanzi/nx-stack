@@ -21,9 +21,10 @@ import { IUserResponse, UserResponse } from '../interfaces';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { AdminPolicy } from '@api/modules/auth/policies';
-import { createDiskUploadOptions } from '@api/shared/helpers';
+import { StoredUpload } from '@nestjs/storage';
 import { Response } from 'express';
 import { CreateUser, DeleteUser, ImportUsersCsv, UpdateUser, UploadUserAvatar } from '../commands';
+import { AvatarUpload } from '../decorators';
 import { ExportUsersCsv, FindUserByEmail, FindUsers } from '../queries';
 
 @ApiTags('users')
@@ -60,7 +61,7 @@ export class UsersController extends AbstractController {
     }
   })
   @ApiOkResponse({ description: 'Users imported' })
-  importCsv(@UploadedFile() file: Express.Multer.File): Promise<void> {
+  importCsv(@UploadedFile() file?: { buffer: Buffer }): Promise<void> {
     return this.commandHandler.execute(new ImportUsersCsv(file));
   }
 
@@ -77,7 +78,7 @@ export class UsersController extends AbstractController {
 
   @Post('profile/avatar')
   @Can.Anyone()
-  @UseInterceptors(FileInterceptor('avatar', createDiskUploadOptions('profiles')))
+  @AvatarUpload()
   @ApiOperation({ summary: 'Upload the current user avatar' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -87,7 +88,7 @@ export class UsersController extends AbstractController {
     }
   })
   @ApiOkResponse({ type: UserResponse, description: 'Avatar uploaded' })
-  uploadImage(@CurrentUser() user: IUserResponse, @UploadedFile() file: Express.Multer.File): Promise<IUserResponse> {
+  uploadImage(@CurrentUser() user: IUserResponse, @UploadedFile() file?: StoredUpload): Promise<IUserResponse> {
     return this.commandHandler.execute(new UploadUserAvatar(user.id, file));
   }
 

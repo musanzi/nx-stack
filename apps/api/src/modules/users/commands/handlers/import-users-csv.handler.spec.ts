@@ -8,7 +8,7 @@ import { ImportUsersCsvHandler } from './import-users-csv.handler';
 describe('ImportUsersCsvHandler', () => {
   const execute = vi.fn();
   let handler: ImportUsersCsvHandler;
-  const command = (csv: string) => new ImportUsersCsv({ buffer: Buffer.from(csv) } as Express.Multer.File);
+  const command = (csv: string) => new ImportUsersCsv({ buffer: Buffer.from(csv) });
 
   beforeEach(async () => {
     execute.mockReset().mockResolvedValue(undefined);

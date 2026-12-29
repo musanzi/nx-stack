@@ -2,8 +2,8 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AuthModule, createAuthenticationOptions } from './modules/auth';
 import { DatabaseModule } from './modules/database';
-import { ServeStaticModule } from '@nestjs/serve-static';
-import { createMailOptions, getUploadsPath } from './shared/config';
+import { StorageModule } from '@nestjs/storage';
+import { createMailOptions, createStorageOptions } from './shared/config';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -61,10 +61,7 @@ import { ApiResponseInterceptor } from './shared/interceptors';
         }
       }
     }),
-    ServeStaticModule.forRoot({
-      rootPath: getUploadsPath(),
-      serveRoot: '/uploads'
-    }),
+    StorageModule.forRootAsync({ useFactory: createStorageOptions }),
     MailModule.forRootAsync({
       inject: [ConfigService],
       useFactory: createMailOptions
