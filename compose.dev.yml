@@ -35,7 +35,7 @@ services:
     restart: unless-stopped
     env_file: ./.env
     ports:
-      - ${WEB_PORT}:${WEB_PORT}
+      - ${WEB_PORT}:4200
     develop:
       watch:
         - action: sync
